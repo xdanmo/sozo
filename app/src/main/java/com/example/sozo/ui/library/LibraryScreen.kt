@@ -1,0 +1,270 @@
+package com.example.sozo.ui.library
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.sozo.data.db.PostEntity
+import com.example.sozo.ui.components.pressScale
+import com.example.sozo.ui.theme.SquircleShape
+import com.example.sozo.ui.theme.Type
+import com.example.sozo.ui.theme.Ui
+import kotlin.math.abs
+
+// ── Placeholder messages for empty posts ────────────────────────────────
+
+private val placeholders = listOf(
+    "Nothing added yet. Tap to jot something down.",
+    "No thoughts here yet. Come back when an idea arrives.",
+    "Still empty. What are you in the mood for?",
+    "Nothing yet, and that's okay. Start whenever you're ready.",
+    "A blank canvas. The first idea is the hardest.",
+    "Waiting for inspiration to strike…",
+)
+
+private fun placeholderFor(id: String) =
+    placeholders[abs(id.hashCode()) % placeholders.size]
+
+// ── Library Screen ──────────────────────────────────────────────────────
+
+@Composable
+fun LibraryScreen(
+    viewModel: LibraryViewModel,
+    onPostClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsState()
+    var showSearchField by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier.fillMaxSize().background(Ui.Bg)) {
+        // Masonry grid
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(2),
+            verticalItemSpacing = 12.dp,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (showSearchField) 128.dp else 116.dp,
+                bottom = 120.dp,
+            ),
+        ) {
+            items(state.posts, key = { it.id }) { post ->
+                PostCard(
+                    post = post,
+                    onClick = { onPostClick(post.id) },
+                )
+            }
+        }
+
+        // Empty state
+        if (state.posts.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = if (state.isSearchActive) "No ideas match your search" else "No ideas yet",
+                    style = Type.SectionHeader,
+                    color = Ui.Muted,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = if (state.isSearchActive) "Try a different search term" else "Tap + to start capturing",
+                    style = Type.Small,
+                    color = Ui.Muted.copy(alpha = 0.6f),
+                )
+            }
+        }
+
+        // Floating search bar
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 54.dp),
+        ) {
+            AnimatedVisibility(
+                visible = !showSearchField,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                SearchBarCollapsed(onClick = { showSearchField = true })
+            }
+            AnimatedVisibility(
+                visible = showSearchField,
+                enter = fadeIn() + slideInVertically { -it / 2 },
+                exit = fadeOut(),
+            ) {
+                SearchBarExpanded(
+                    query = state.searchQuery,
+                    onQueryChanged = viewModel::onSearchQueryChanged,
+                    onClose = {
+                        viewModel.clearSearch()
+                        showSearchField = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+// ── Search Bars ─────────────────────────────────────────────────────────
+
+@Composable
+private fun SearchBarCollapsed(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(shape)
+            .background(Ui.Field)
+            .border(1.dp, Ui.CardBorder, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Search,
+            contentDescription = "Search",
+            tint = Ui.Muted,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text("Search ideas…", style = Type.Small, color = Ui.Muted)
+    }
+}
+
+@Composable
+private fun SearchBarExpanded(
+    query: String,
+    onQueryChanged: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(shape)
+            .background(Ui.Field)
+            .border(1.dp, Ui.Accent.copy(alpha = 0.5f), shape)
+            .padding(start = 20.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Search,
+            contentDescription = null,
+            tint = Ui.Accent,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChanged,
+            singleLine = true,
+            textStyle = Type.Small.copy(color = Ui.TextPrimary),
+            cursorBrush = SolidColor(Ui.Accent),
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) {
+                        Text("Search ideas…", style = Type.Small, color = Ui.Muted)
+                    }
+                    inner()
+                }
+            },
+        )
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Close search",
+                tint = Ui.Muted,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+// ── Post Card ───────────────────────────────────────────────────────────
+
+@Composable
+fun PostCard(
+    post: PostEntity,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = remember { SquircleShape(rx = 48.dp, ry = 44.dp) }
+    val source = remember { MutableInteractionSource() }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 116.dp)
+            .pressScale(source)
+            .clip(shape)
+            .background(Ui.Card)
+            .border(1.dp, Ui.CardBorder, shape)
+            .clickable(
+                interactionSource = source,
+                indication = ripple(),
+                onClick = onClick,
+            )
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text = post.title,
+            style = Type.CardTitle,
+            color = Ui.TextPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (post.description.isNotBlank()) {
+            Text(
+                text = post.description,
+                style = Type.Small,
+                color = Ui.Muted,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        } else {
+            Text(
+                text = placeholderFor(post.id),
+                style = Type.Small.copy(fontStyle = FontStyle.Italic),
+                color = Ui.TextSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
