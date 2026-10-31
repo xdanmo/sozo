@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +61,8 @@ private fun placeholderFor(id: String) =
 fun LibraryScreen(
     viewModel: LibraryViewModel,
     onPostClick: (String) -> Unit,
+    onAddClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -73,8 +78,9 @@ fun LibraryScreen(
                 start = 14.dp,
                 end = 14.dp,
                 top = if (showSearchField) 128.dp else 116.dp,
-                bottom = 120.dp,
+                bottom = 32.dp,
             ),
+            modifier = Modifier.navigationBarsPadding(),
         ) {
             items(state.posts, key = { it.id }) { post ->
                 PostCard(
@@ -105,32 +111,78 @@ fun LibraryScreen(
             }
         }
 
-        // Floating search bar
-        Column(
+        // Top bar: Profile (left) | Search bar (middle) | Add (right)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 54.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            AnimatedVisibility(
-                visible = !showSearchField,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                SearchBarCollapsed(onClick = { showSearchField = true })
+            // Profile icon on the left
+            if (!showSearchField) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(Ui.Field)
+                        .border(1.dp, Ui.CardBorder, CircleShape)
+                        .clickable(onClick = onProfileClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = "Profile",
+                        tint = Ui.Muted,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
             }
-            AnimatedVisibility(
-                visible = showSearchField,
-                enter = fadeIn() + slideInVertically { -it / 2 },
-                exit = fadeOut(),
-            ) {
-                SearchBarExpanded(
-                    query = state.searchQuery,
-                    onQueryChanged = viewModel::onSearchQueryChanged,
-                    onClose = {
-                        viewModel.clearSearch()
-                        showSearchField = false
-                    },
-                )
+
+            // Search bar in the middle
+            Column(modifier = Modifier.weight(1f)) {
+                AnimatedVisibility(
+                    visible = !showSearchField,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    SearchBarCollapsed(onClick = { showSearchField = true })
+                }
+                AnimatedVisibility(
+                    visible = showSearchField,
+                    enter = fadeIn() + slideInVertically { -it / 2 },
+                    exit = fadeOut(),
+                ) {
+                    SearchBarExpanded(
+                        query = state.searchQuery,
+                        onQueryChanged = viewModel::onSearchQueryChanged,
+                        onClose = {
+                            viewModel.clearSearch()
+                            showSearchField = false
+                        },
+                    )
+                }
+            }
+
+            // + icon on the right
+            if (!showSearchField) {
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(Ui.Field)
+                        .border(1.dp, Ui.CardBorder, CircleShape)
+                        .clickable(onClick = onAddClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "New Idea",
+                        tint = Ui.Muted,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
     }

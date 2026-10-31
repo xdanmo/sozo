@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +24,7 @@ import com.example.sozo.ui.theme.Ui
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel,
+    onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -56,9 +58,29 @@ fun ProfileScreen(
             .background(Ui.Bg)
             .verticalScroll(scrollState)
             .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(16.dp))
+
+        // Top back bar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Ui.TextPrimary,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
 
         // Avatar and name
         Box(
@@ -131,7 +153,7 @@ fun ProfileScreen(
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
 
-        Spacer(Modifier.height(120.dp))
+        Spacer(Modifier.height(32.dp))
     }
 }
 

@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +32,7 @@ import com.example.sozo.ui.theme.Ui
 fun AddScreen(
     viewModel: AddViewModel,
     onSaved: (String) -> Unit,
+    onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -58,14 +61,28 @@ fun AddScreen(
         Spacer(Modifier.height(16.dp))
 
         // Header
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Ui.TextPrimary,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             Icon(
                 Icons.Rounded.Lightbulb,
                 contentDescription = null,
                 tint = Ui.Accent,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(26.dp),
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = "New Idea",
                 style = Type.Title,
@@ -146,7 +163,8 @@ fun AddScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 120.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp)
                 .height(56.dp)
                 .clip(buttonShape)
                 .background(buttonBg)
