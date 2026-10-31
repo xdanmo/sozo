@@ -55,7 +55,7 @@ fun AddScreen(
             .statusBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(60.dp))
+        Spacer(Modifier.height(16.dp))
 
         // Header
         Row(verticalAlignment = Alignment.CenterVertically) {

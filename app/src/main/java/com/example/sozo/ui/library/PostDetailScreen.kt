@@ -94,8 +94,7 @@ fun PostDetailScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
-                    .statusBarsPadding(),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = {
@@ -339,8 +338,7 @@ private fun IdeaInputBar(
         modifier = modifier
             .fillMaxWidth()
             .background(Ui.Bg)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .navigationBarsPadding(),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(

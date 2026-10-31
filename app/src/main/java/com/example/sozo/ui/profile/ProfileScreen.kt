@@ -59,7 +59,7 @@ fun ProfileScreen(
             .statusBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(60.dp))
+        Spacer(Modifier.height(16.dp))
 
         // Avatar and name
         Box(
