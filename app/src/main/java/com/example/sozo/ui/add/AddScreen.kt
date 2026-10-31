@@ -103,7 +103,7 @@ fun AddScreen(
                 .clip(fieldShape)
                 .background(Ui.Field)
                 .border(1.dp, Ui.CardBorder, fieldShape)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             decorationBox = { inner ->
                 Box {
                     if (state.title.isEmpty()) {
@@ -133,7 +133,7 @@ fun AddScreen(
                 .clip(fieldShape)
                 .background(Ui.Field)
                 .border(1.dp, Ui.CardBorder, fieldShape)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
                     if (state.description.isEmpty()) {
