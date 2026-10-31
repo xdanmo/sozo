@@ -8,13 +8,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.example.sozo.ui.theme.SquircleShape
@@ -57,50 +57,39 @@ fun ProfileScreen(
             .fillMaxSize()
             .background(Ui.Bg)
             .verticalScroll(scrollState)
-            .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(54.dp))
 
-        // Top back bar
+        // Top bar: "Settings" title on left, Close button on right
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(36.dp),
+            Text(
+                text = "Settings",
+                style = Type.Title,
+                color = Ui.TextPrimary,
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Close",
                     tint = Ui.TextPrimary,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Avatar and name
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(Ui.Accent.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Person,
-                contentDescription = null,
-                tint = Ui.Accent,
-                modifier = Modifier.size(36.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Your Space", style = Type.Title, color = Ui.TextPrimary)
-        Spacer(Modifier.height(4.dp))
-        Text("All your scattered ideas, organized.", style = Type.Small, color = Ui.Muted)
 
         Spacer(Modifier.height(28.dp))
 

@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,13 +26,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sozo.data.db.PostEntity
 import com.example.sozo.ui.components.pressScale
+import kotlinx.coroutines.delay
 import com.example.sozo.ui.theme.SquircleShape
 import com.example.sozo.ui.theme.Type
 import com.example.sozo.ui.theme.Ui
@@ -144,8 +149,8 @@ fun LibraryScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = "Profile",
+                            imageVector = Icons.Rounded.Menu,
+                            contentDescription = "Menu",
                             tint = Ui.Muted,
                             modifier = Modifier.size(22.dp),
                         )
@@ -245,7 +250,7 @@ private fun SearchBarCollapsed(onClick: () -> Unit) {
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(12.dp))
-        Text("Search ideas…", style = Type.Small, color = Ui.Muted)
+        Text("Search", style = Type.Small, color = Ui.Muted)
     }
 }
 
@@ -255,6 +260,25 @@ private fun SearchBarExpanded(
     onQueryChanged: (String) -> Unit,
     onClose: () -> Unit,
 ) {
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(text = query, selection = TextRange(query.length)))
+    }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(query) {
+        if (query != textFieldValue.text) {
+            textFieldValue = textFieldValue.copy(
+                text = query,
+                selection = TextRange(query.length),
+            )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        delay(100)
+        runCatching { focusRequester.requestFocus() }
+    }
+
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
@@ -274,16 +298,23 @@ private fun SearchBarExpanded(
         )
         Spacer(Modifier.width(12.dp))
         BasicTextField(
-            value = query,
-            onValueChange = onQueryChanged,
+            value = textFieldValue,
+            onValueChange = { newValue ->
+                textFieldValue = newValue
+                if (newValue.text != query) {
+                    onQueryChanged(newValue.text)
+                }
+            },
             singleLine = true,
             textStyle = Type.Small.copy(color = Ui.TextPrimary),
             cursorBrush = SolidColor(Ui.Accent),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focusRequester),
             decorationBox = { inner ->
                 Box {
-                    if (query.isEmpty()) {
-                        Text("Search ideas…", style = Type.Small, color = Ui.Muted)
+                    if (textFieldValue.text.isEmpty()) {
+                        Text("Search", style = Type.Small, color = Ui.Muted)
                     }
                     inner()
                 }

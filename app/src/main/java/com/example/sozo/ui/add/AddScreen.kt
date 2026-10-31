@@ -6,18 +6,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.example.sozo.ui.theme.SquircleShape
@@ -55,49 +55,40 @@ fun AddScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Ui.Bg)
-            .statusBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(54.dp))
 
-        // Header
+        // Top bar: "Create" title on left, Close button on right
         Row(
-            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Ui.TextPrimary,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                Icons.Rounded.Lightbulb,
-                contentDescription = null,
-                tint = Ui.Accent,
-                modifier = Modifier.size(26.dp),
-            )
-            Spacer(Modifier.width(10.dp))
             Text(
-                text = "New Idea",
+                text = "Create",
                 style = Type.Title,
                 color = Ui.TextPrimary,
             )
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Close",
+                    tint = Ui.TextPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
 
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Capture a topic, then branch out with ideas later.",
-            style = Type.Small,
-            color = Ui.Muted,
-        )
-
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(28.dp))
 
         // Title field
         Text("Title", style = Type.Label, color = Ui.Muted, modifier = Modifier.padding(bottom = 8.dp, start = 4.dp))

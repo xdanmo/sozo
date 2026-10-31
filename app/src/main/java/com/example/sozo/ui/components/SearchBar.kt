@@ -47,7 +47,7 @@ fun FloatingSearchBar(
         )
         Spacer(Modifier.width(12.dp))
         Text(
-            text = "Search ideas…",
+            text = "Search",
             style = Type.Small,
             color = Ui.Muted,
         )

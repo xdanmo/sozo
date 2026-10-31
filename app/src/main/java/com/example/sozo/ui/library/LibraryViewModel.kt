@@ -20,25 +20,26 @@ class LibraryViewModel(private val repository: PostRepository) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
 
-    val uiState: StateFlow<LibraryUiState> = _searchQuery
+    private val _posts: Flow<List<PostEntity>> = _searchQuery
         .flatMapLatest { query ->
             if (query.isBlank()) {
                 repository.getAllPosts()
             } else {
                 repository.searchPosts(query)
-            }.map { posts ->
-                LibraryUiState(
-                    posts = posts,
-                    searchQuery = query,
-                    isSearchActive = query.isNotBlank(),
-                )
             }
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = LibraryUiState(),
+
+    val uiState: StateFlow<LibraryUiState> = combine(_searchQuery, _posts) { query, posts ->
+        LibraryUiState(
+            posts = posts,
+            searchQuery = query,
+            isSearchActive = query.isNotBlank(),
         )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = LibraryUiState(),
+    )
 
     fun onSearchQueryChanged(query: String) {
         _searchQuery.value = query
