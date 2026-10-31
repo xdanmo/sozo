@@ -25,7 +25,6 @@ fun ProfileScreen(
     viewModel: ProfileViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.uiState.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
@@ -83,35 +82,6 @@ fun ProfileScreen(
 
         Spacer(Modifier.height(28.dp))
 
-        // Stats
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            StatCard(
-                label = "Topics",
-                value = "${state.topicCount}",
-                icon = Icons.Rounded.AutoAwesomeMosaic,
-                modifier = Modifier.weight(1f),
-            )
-            StatCard(
-                label = "Ideas",
-                value = "${state.ideaCount}",
-                icon = Icons.Rounded.Lightbulb,
-                modifier = Modifier.weight(1f),
-            )
-            StatCard(
-                label = "Avg",
-                value = if (state.topicCount > 0) {
-                    "%.1f".format(state.ideaCount.toFloat() / state.topicCount)
-                } else "0",
-                icon = Icons.Rounded.Analytics,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Spacer(Modifier.height(32.dp))
-
         // Settings groups
         Text("General", style = Type.Label, color = Ui.Muted, modifier = Modifier.padding(bottom = 8.dp, start = 4.dp))
         SettingsGroup {
@@ -162,37 +132,6 @@ fun ProfileScreen(
         )
 
         Spacer(Modifier.height(120.dp))
-    }
-}
-
-// ── Stat Card ───────────────────────────────────────────────────────────
-
-@Composable
-private fun StatCard(
-    label: String,
-    value: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-) {
-    val shape = remember { SquircleShape(rx = 34.dp, ry = 34.dp) }
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(Ui.Card)
-            .border(1.dp, Ui.CardBorder, shape)
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = Ui.Accent,
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(value, style = Type.SectionHeader, color = Ui.TextPrimary)
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = Type.Label, color = Ui.Muted)
     }
 }
 
