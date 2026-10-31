@@ -16,8 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.example.sozo.ui.theme.SquircleShape
@@ -35,7 +33,6 @@ fun AddScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
-    val titleFocus = remember { FocusRequester() }
     val saveEnabled = state.title.isNotBlank()
     val buttonShape = RoundedCornerShape(50)
     val fieldShape = remember { SquircleShape(rx = 34.dp, ry = 34.dp) }
@@ -50,10 +47,6 @@ fun AddScreen(
         animationSpec = spring(stiffness = 600f),
         label = "buttonText",
     )
-
-    LaunchedEffect(Unit) {
-        titleFocus.requestFocus()
-    }
 
     Column(
         modifier = modifier
@@ -102,8 +95,7 @@ fun AddScreen(
                 .clip(fieldShape)
                 .background(Ui.Field)
                 .border(1.dp, Ui.CardBorder, fieldShape)
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .focusRequester(titleFocus),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             decorationBox = { inner ->
                 Box {
                     if (state.title.isEmpty()) {
