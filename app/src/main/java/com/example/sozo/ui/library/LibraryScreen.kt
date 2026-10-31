@@ -1,10 +1,7 @@
 package com.example.sozo.ui.library
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,7 +74,7 @@ fun LibraryScreen(
             contentPadding = PaddingValues(
                 start = 14.dp,
                 end = 14.dp,
-                top = if (showSearchField) 128.dp else 116.dp,
+                top = 116.dp,
                 bottom = 32.dp,
             ),
             modifier = Modifier.navigationBarsPadding(),
@@ -118,70 +115,107 @@ fun LibraryScreen(
                 .padding(horizontal = 14.dp, vertical = 54.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Profile icon on the left
-            if (!showSearchField) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(Ui.Field)
-                        .border(1.dp, Ui.CardBorder, CircleShape)
-                        .clickable(onClick = onProfileClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = "Profile",
-                        tint = Ui.Muted,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-            }
-
-            // Search bar in the middle
-            Column(modifier = Modifier.weight(1f)) {
-                AnimatedVisibility(
-                    visible = !showSearchField,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    SearchBarCollapsed(onClick = { showSearchField = true })
-                }
-                AnimatedVisibility(
-                    visible = showSearchField,
-                    enter = fadeIn() + slideInVertically { -it / 2 },
-                    exit = fadeOut(),
-                ) {
-                    SearchBarExpanded(
-                        query = state.searchQuery,
-                        onQueryChanged = viewModel::onSearchQueryChanged,
-                        onClose = {
-                            viewModel.clearSearch()
-                            showSearchField = false
-                        },
-                    )
+            // Profile icon on the left (slides left and fades out/in)
+            AnimatedVisibility(
+                visible = !showSearchField,
+                enter = slideInHorizontally(
+                    initialOffsetX = { -it },
+                    animationSpec = spring(stiffness = 600f),
+                ) + expandHorizontally(
+                    expandFrom = Alignment.End,
+                    animationSpec = spring(stiffness = 600f),
+                ) + fadeIn(animationSpec = spring(stiffness = 600f)),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { -it },
+                    animationSpec = spring(stiffness = 600f),
+                ) + shrinkHorizontally(
+                    shrinkTowards = Alignment.Start,
+                    animationSpec = spring(stiffness = 600f),
+                ) + fadeOut(animationSpec = spring(stiffness = 600f)),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Ui.Field)
+                            .border(1.dp, Ui.CardBorder, CircleShape)
+                            .clickable(onClick = onProfileClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = "Profile",
+                            tint = Ui.Muted,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
                 }
             }
 
-            // + icon on the right
-            if (!showSearchField) {
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(Ui.Field)
-                        .border(1.dp, Ui.CardBorder, CircleShape)
-                        .clickable(onClick = onAddClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "New Idea",
-                        tint = Ui.Muted,
-                        modifier = Modifier.size(24.dp),
-                    )
+            // Search bar in the middle (fixed 52dp height, crossfade)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp),
+            ) {
+                Crossfade(
+                    targetState = showSearchField,
+                    animationSpec = spring(stiffness = 600f),
+                    label = "searchBarCrossfade",
+                ) { isSearchOpen ->
+                    if (isSearchOpen) {
+                        SearchBarExpanded(
+                            query = state.searchQuery,
+                            onQueryChanged = viewModel::onSearchQueryChanged,
+                            onClose = {
+                                viewModel.clearSearch()
+                                showSearchField = false
+                            },
+                        )
+                    } else {
+                        SearchBarCollapsed(onClick = { showSearchField = true })
+                    }
+                }
+            }
+
+            // + icon on the right (slides right and fades out/in)
+            AnimatedVisibility(
+                visible = !showSearchField,
+                enter = slideInHorizontally(
+                    initialOffsetX = { it },
+                    animationSpec = spring(stiffness = 600f),
+                ) + expandHorizontally(
+                    expandFrom = Alignment.Start,
+                    animationSpec = spring(stiffness = 600f),
+                ) + fadeIn(animationSpec = spring(stiffness = 600f)),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { it },
+                    animationSpec = spring(stiffness = 600f),
+                ) + shrinkHorizontally(
+                    shrinkTowards = Alignment.End,
+                    animationSpec = spring(stiffness = 600f),
+                ) + fadeOut(animationSpec = spring(stiffness = 600f)),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Ui.Field)
+                            .border(1.dp, Ui.CardBorder, CircleShape)
+                            .clickable(onClick = onAddClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "New Idea",
+                            tint = Ui.Muted,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             }
         }
