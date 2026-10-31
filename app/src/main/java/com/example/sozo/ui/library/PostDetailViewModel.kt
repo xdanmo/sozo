@@ -13,6 +13,7 @@ data class PostDetailUiState(
     val post: PostEntity? = null,
     val ideas: List<IdeaEntity> = emptyList(),
     val isLoading: Boolean = true,
+    val activeEditingIdeaId: String? = null,
 )
 
 class PostDetailViewModel(
@@ -21,15 +22,18 @@ class PostDetailViewModel(
 ) : ViewModel() {
 
     private val _post = MutableStateFlow<PostEntity?>(null)
+    private val _activeEditingIdeaId = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<PostDetailUiState> = combine(
         _post,
         repository.getIdeasForPost(postId),
-    ) { post, ideas ->
+        _activeEditingIdeaId,
+    ) { post, ideas, activeId ->
         PostDetailUiState(
             post = post,
             ideas = ideas,
             isLoading = post == null,
+            activeEditingIdeaId = activeId,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -43,13 +47,32 @@ class PostDetailViewModel(
         }
     }
 
-    fun addIdea(content: String) {
+    fun addHeading(content: String) {
         if (content.isBlank()) return
         viewModelScope.launch {
-            repository.addIdea(postId, content.trim())
-            // Refresh post (updatedAt changed)
+            repository.addIdea(postId = postId, content = content.trim(), parentId = null)
             _post.value = repository.getPostById(postId)
         }
+    }
+
+    fun addIdea(content: String) = addHeading(content)
+
+    fun addSubheading(parentId: String, content: String = "") {
+        viewModelScope.launch {
+            val idea = repository.addIdea(postId = postId, content = content, parentId = parentId)
+            _activeEditingIdeaId.value = idea.id
+            _post.value = repository.getPostById(postId)
+        }
+    }
+
+    fun updateIdeaContent(idea: IdeaEntity, newContent: String) {
+        viewModelScope.launch {
+            repository.updateIdea(idea.copy(content = newContent))
+        }
+    }
+
+    fun clearActiveEditingIdeaId() {
+        _activeEditingIdeaId.value = null
     }
 
     fun deleteIdea(idea: IdeaEntity) {

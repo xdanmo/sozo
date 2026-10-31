@@ -49,11 +49,12 @@ class PostRepository(private val dao: PostDao) {
 
     fun getTotalIdeaCount(): Flow<Int> = dao.getTotalIdeaCount()
 
-    suspend fun addIdea(postId: String, content: String): IdeaEntity {
+    suspend fun addIdea(postId: String, content: String, parentId: String? = null): IdeaEntity {
         val position = dao.getMaxPosition(postId) + 1
         val idea = IdeaEntity(
             id = UUID.randomUUID().toString(),
             postId = postId,
+            parentId = parentId,
             content = content,
             createdAt = System.currentTimeMillis(),
             position = position,
@@ -66,7 +67,12 @@ class PostRepository(private val dao: PostDao) {
         return idea
     }
 
-    suspend fun deleteIdea(idea: IdeaEntity) = dao.deleteIdea(idea)
+    suspend fun deleteIdea(idea: IdeaEntity) {
+        if (idea.parentId == null) {
+            dao.deleteSubheadings(idea.id)
+        }
+        dao.deleteIdea(idea)
+    }
 
     suspend fun updateIdea(idea: IdeaEntity) = dao.updateIdea(idea)
 }

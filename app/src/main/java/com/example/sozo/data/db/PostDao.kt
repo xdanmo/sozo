@@ -62,6 +62,9 @@ interface PostDao {
     @Query("DELETE FROM ideas WHERE postId = :postId")
     suspend fun deleteIdeasForPost(postId: String)
 
+    @Query("DELETE FROM ideas WHERE parentId = :parentId")
+    suspend fun deleteSubheadings(parentId: String)
+
     @Query("SELECT COALESCE(MAX(position), -1) FROM ideas WHERE postId = :postId")
     suspend fun getMaxPosition(postId: String): Int
 }

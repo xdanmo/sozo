@@ -19,11 +19,12 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE,
         )
     ],
-    indices = [Index("postId")],
+    indices = [Index("postId"), Index("parentId")],
 )
 data class IdeaEntity(
     @PrimaryKey val id: String,
     val postId: String,
+    val parentId: String? = null,
     val content: String,
     val createdAt: Long,
     val position: Int,
