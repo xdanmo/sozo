@@ -17,8 +17,8 @@ interface PostDao {
     @Query(
         """
         SELECT * FROM posts 
-        WHERE title LIKE '%' || :query || '%' 
-           OR description LIKE '%' || :query || '%' 
+        WHERE title LIKE '%' || :query || '%' ESCAPE '\'
+           OR description LIKE '%' || :query || '%' ESCAPE '\'
         ORDER BY updatedAt DESC
         """
     )
@@ -56,11 +56,17 @@ interface PostDao {
     @Update
     suspend fun updateIdea(idea: IdeaEntity)
 
+    @Update
+    suspend fun updateIdeas(ideas: List<IdeaEntity>)
+
     @Delete
     suspend fun deleteIdea(idea: IdeaEntity)
 
     @Query("DELETE FROM ideas WHERE postId = :postId")
     suspend fun deleteIdeasForPost(postId: String)
+
+    @Query("DELETE FROM ideas")
+    suspend fun deleteAllIdeas()
 
     @Query("DELETE FROM ideas WHERE parentId = :parentId")
     suspend fun deleteSubheadings(parentId: String)

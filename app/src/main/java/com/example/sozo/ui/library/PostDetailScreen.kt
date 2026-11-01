@@ -1,52 +1,37 @@
 package com.example.sozo.ui.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.sozo.data.db.IdeaEntity
-import com.example.sozo.ui.components.pressScale
-import com.example.sozo.ui.theme.SquircleShape
-import com.example.sozo.ui.theme.Type
-import com.example.sozo.ui.theme.Ui
-import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.sp
+import com.example.sozo.domain.model.*
+import kotlinx.coroutines.launch
 
-/**
- * Detail screen for a topic — shows the title, description, and all branched ideas.
- * Users add new ideas here, forming a branching structure under the topic.
- */
 @Composable
 fun PostDetailScreen(
     viewModel: PostDetailViewModel,
@@ -54,571 +39,627 @@ fun PostDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
-    var newIdeaText by remember { mutableStateOf("") }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var isEditing by remember { mutableStateOf(false) }
-    var editTitle by remember { mutableStateOf("") }
-    var editDescription by remember { mutableStateOf("") }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
-    // Sync edit fields when post loads
-    LaunchedEffect(state.post) {
-        state.post?.let {
-            editTitle = it.title
-            editDescription = it.description
+    // Transient message snackbar
+    LaunchedEffect(state.transientMessage) {
+        state.transientMessage?.let { message ->
+            scope.launch {
+                val result = snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = if (state.canUndo) "Undo" else null,
+                    duration = SnackbarDuration.Short,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    viewModel.undo()
+                }
+            }
+            viewModel.clearTransientMessage()
         }
     }
 
-    val snackbarHostState = remember { SnackbarHostState() }
-    val cardShape = remember { SquircleShape(rx = 34.dp, ry = 34.dp) }
+    // Intercept back gesture / hardware back when an item is selected to deselect it first
+    BackHandler(enabled = state.selectedId != null) {
+        viewModel.selectBlock(null)
+    }
 
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete this topic?", color = Ui.TextPrimary) },
-            text = { Text("All ideas under this topic will be deleted too.", color = Ui.Muted) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteDialog = false
-                    viewModel.deletePost(onBack)
-                }) {
-                    Text("Delete", color = Ui.Danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel", color = Ui.Muted)
-                }
-            },
-            containerColor = Ui.Card,
-        )
+    val handleBack = {
+        if (state.selectedId != null) {
+            viewModel.selectBlock(null)
+        } else {
+            onBack()
+        }
+    }
+
+    PostDetailContent(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        onBack = handleBack,
+        onUpdateTitle = viewModel::updateTitle,
+        onToggleEditMode = viewModel::toggleEditMode,
+        onUndo = viewModel::undo,
+        onSelectBlock = viewModel::selectBlock,
+        onToggleCollapse = viewModel::toggleCollapse,
+        onCollapseAllInside = viewModel::collapseAllInside,
+        onDeleteBlock = viewModel::deleteBlock,
+        onEditBlockText = viewModel::editBlockText,
+        onIndent = viewModel::indent,
+        onOutdent = viewModel::outdent,
+        onMoveUp = viewModel::moveUp,
+        onMoveDown = viewModel::moveDown,
+        onMoveBlock = viewModel::moveBlock,
+        onAddBlock = viewModel::addBlock,
+        onToggleCheckItem = viewModel::toggleCheckItem,
+        onUpdateCheckItem = viewModel::updateCheckItemText,
+        onAddCheckItem = viewModel::addCheckItem,
+        onRemoveCheckItem = viewModel::removeCheckItem,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun PostDetailContent(
+    state: EditorUiState,
+    snackbarHostState: SnackbarHostState,
+    onBack: () -> Unit,
+    onUpdateTitle: (String) -> Unit,
+    onToggleEditMode: () -> Unit,
+    onUndo: () -> Unit,
+    onSelectBlock: (String?) -> Unit,
+    onToggleCollapse: (String) -> Unit,
+    onCollapseAllInside: (String) -> Unit,
+    onDeleteBlock: (String) -> Unit,
+    onEditBlockText: (String, String) -> Unit,
+    onIndent: (String) -> Unit,
+    onOutdent: (String) -> Unit,
+    onMoveUp: (String) -> Unit,
+    onMoveDown: (String) -> Unit,
+    onMoveBlock: (String, String, DropPosition) -> Unit,
+    onAddBlock: (destinationId: String?, Block) -> Unit,
+    onToggleCheckItem: (checklistId: String, itemId: String) -> Unit,
+    onUpdateCheckItem: (checklistId: String, itemId: String, text: String) -> Unit,
+    onAddCheckItem: (checklistId: String, afterItemId: String) -> Unit,
+    onRemoveCheckItem: (checklistId: String, itemId: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    val dragDropState = rememberDragDropState(listState)
+
+    var showAddSheet by remember { mutableStateOf(false) }
+    var showMoreSheet by remember { mutableStateOf(false) }
+    var activeMoreBlockId by remember { mutableStateOf<String?>(null) }
+    var editingBlock by remember { mutableStateOf<Block?>(null) }
+
+    val liftedSubtreeIds = remember(dragDropState.draggedId, state.idea) {
+        val dragged = dragDropState.draggedId
+        val idea = state.idea
+        if (dragged != null && idea != null) {
+            val draggedNode = TreeOperations.find(idea.blocks, dragged)
+            val childIds = if (draggedNode is Heading) {
+                TreeOperations.flatten(draggedNode.children).map { it.block.id }
+            } else emptyList()
+            setOf(dragged) + childIds
+        } else emptySet()
     }
 
     Scaffold(
-        containerColor = Ui.Bg,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { padding ->
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            // ── Top bar ─────────────────────────────────────────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = {
-                    if (isEditing) {
-                        viewModel.updatePost(editTitle, editDescription)
-                        isEditing = false
-                    }
-                    onBack()
-                }) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Ui.TextPrimary,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                if (!isEditing) {
-                    IconButton(onClick = {
-                        isEditing = true
-                    }) {
-                        Icon(
-                            Icons.Rounded.Edit,
-                            contentDescription = "Edit topic",
-                            tint = Ui.Muted,
-                        )
-                    }
-                } else {
-                    TextButton(onClick = {
-                        viewModel.updatePost(editTitle, editDescription)
-                        isEditing = false
-                    }) {
-                        Text("Done", color = Ui.Accent, style = Type.Label)
-                    }
-                    IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(
-                            Icons.Rounded.Delete,
-                            contentDescription = "Delete topic",
-                            tint = Ui.Danger.copy(alpha = 0.7f),
-                        )
-                    }
-                }
-            }
-
-            // Organize ideas into Headings and Subheadings
-            val headings = remember(state.ideas) {
-                state.ideas.filter { it.parentId == null }
-            }
-            val subheadingsByParent = remember(state.ideas) {
-                state.ideas.filter { it.parentId != null }.groupBy { it.parentId }
-            }
-            val headingIds = remember(headings) { headings.map { it.id }.toSet() }
-            val orphanSubheadings = remember(state.ideas, headingIds) {
-                state.ideas.filter { it.parentId != null && it.parentId !in headingIds }
-            }
-            val displayHeadings = remember(headings, orphanSubheadings) {
-                headings + orphanSubheadings
-            }
-
-            // ── Content ─────────────────────────────────────────────
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // Title + description
-                item(key = "header") {
-                    Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                        if (isEditing) {
-                            BasicTextField(
-                                value = editTitle,
-                                onValueChange = { editTitle = it },
-                                textStyle = Type.Title.copy(color = Ui.TextPrimary),
-                                cursorBrush = SolidColor(Ui.Accent),
-                                modifier = Modifier.fillMaxWidth(),
-                                decorationBox = { inner ->
-                                    Box {
-                                        if (editTitle.isEmpty()) {
-                                            Text("Topic title", style = Type.Title, color = Ui.Muted)
-                                        }
-                                        inner()
-                                    }
-                                },
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            BasicTextField(
-                                value = editDescription,
-                                onValueChange = { editDescription = it },
-                                textStyle = Type.Body.copy(color = Ui.Muted),
-                                cursorBrush = SolidColor(Ui.Accent),
-                                modifier = Modifier.fillMaxWidth(),
-                                decorationBox = { inner ->
-                                    Box {
-                                        if (editDescription.isEmpty()) {
-                                            Text("Add a description…", style = Type.Body, color = Ui.Muted.copy(alpha = 0.5f))
-                                        }
-                                        inner()
-                                    }
-                                },
-                            )
-                        } else {
-                            Text(
-                                text = state.post?.title ?: "",
-                                style = Type.Title,
-                                color = Ui.TextPrimary,
-                            )
-                            if (!state.post?.description.isNullOrBlank()) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = state.post?.description ?: "",
-                                    style = Type.Body,
-                                    color = Ui.Muted,
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        // Ideas count badge
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Ui.Accent.copy(alpha = 0.15f))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = "${state.ideas.size} plan${if (state.ideas.size != 1) "s" else ""}",
-                                    style = Type.Label,
-                                    color = Ui.Accent,
-                                )
-                            }
-                        }
-                    }
-                }
-
-
-                // Heading tree groups
-                items(displayHeadings, key = { it.id }) { heading ->
-                    val subheadings = subheadingsByParent[heading.id].orEmpty()
-                    HeadingTreeGroup(
-                        heading = heading,
-                        subheadings = subheadings,
-                        cardShape = cardShape,
-                        isEditing = isEditing,
-                        activeEditingId = state.activeEditingIdeaId,
-                        onHeadingLongClick = { viewModel.addSubheading(parentId = heading.id) },
-                        onSubheadingLongClick = { child ->
-                            viewModel.addSubheading(parentId = child.parentId ?: heading.id)
-                        },
-                        onDeleteIdea = { viewModel.deleteIdea(it) },
-                        onUpdateIdeaContent = { idea, content ->
-                            viewModel.updateIdeaContent(idea, content)
-                        },
-                        onClearEditing = { viewModel.clearActiveEditingIdeaId() },
-                    )
-                }
-
-                // Empty ideas state
-                if (state.ideas.isEmpty()) {
-                    item(key = "empty") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 40.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Lightbulb,
-                                contentDescription = null,
-                                tint = Ui.Muted.copy(alpha = 0.3f),
-                                modifier = Modifier.size(48.dp),
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                "No plans yet",
-                                style = Type.CardTitle,
-                                color = Ui.Muted.copy(alpha = 0.5f),
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "Type below to add a plan, then long-press to branch subheadings",
-                                style = Type.Small,
-                                color = Ui.Muted.copy(alpha = 0.3f),
-                            )
-                        }
-                    }
-                }
-
-                // Bottom spacing for input bar
-                item(key = "spacer") { Spacer(Modifier.height(80.dp)) }
-            }
-
-            // ── Input bar ───────────────────────────────────────────
-            IdeaInputBar(
-                value = newIdeaText,
-                onValueChange = { newIdeaText = it },
-                onSubmit = {
-                    viewModel.addHeading(newIdeaText)
-                    newIdeaText = ""
-                },
-                placeholder = "Add a plan / heading…",
-            )
-        }
-    }
-}
-
-// ── Tree Components ─────────────────────────────────────────────────────
-
-@Composable
-private fun HeadingTreeGroup(
-    heading: IdeaEntity,
-    subheadings: List<IdeaEntity>,
-    cardShape: SquircleShape,
-    isEditing: Boolean,
-    activeEditingId: String?,
-    onHeadingLongClick: () -> Unit,
-    onSubheadingLongClick: (IdeaEntity) -> Unit,
-    onDeleteIdea: (IdeaEntity) -> Unit,
-    onUpdateIdeaContent: (IdeaEntity, String) -> Unit,
-    onClearEditing: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        // 1. Heading Card (Plan)
-        IdeaCardItem(
-            idea = heading,
-            isHeading = true,
-            isEditing = isEditing,
-            isEditingInline = activeEditingId == heading.id,
-            shape = cardShape,
-            onLongClick = onHeadingLongClick,
-            onDelete = { onDeleteIdea(heading) },
-            onUpdateContent = { onUpdateIdeaContent(heading, it) },
-            onClearEditing = onClearEditing,
-        )
-
-        // 2. Child Subheadings (if any)
-        if (subheadings.isNotEmpty()) {
-            val lineColor = Ui.CardBorder
-
-            // Spacer with vertical line running down from heading dot at x = 20.dp
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .drawBehind {
-                        val trunkX = 20.dp.toPx()
-                        drawLine(
-                            color = lineColor,
-                            start = Offset(trunkX, 0f),
-                            end = Offset(trunkX, size.height),
-                            strokeWidth = 2.dp.toPx(),
-                            cap = StrokeCap.Round,
-                        )
-                    }
-            )
-
-            subheadings.forEachIndexed { index, child ->
-                val isLast = index == subheadings.lastIndex
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Branch line connector
-                    Spacer(
-                        modifier = Modifier
-                            .width(36.dp)
-                            .fillMaxHeight()
-                            .drawBehind {
-                                val strokeWidth = 2.dp.toPx()
-                                val trunkX = 20.dp.toPx()
-                                val centerY = size.height / 2f
-                                val cornerRadius = 8.dp.toPx()
-
-                                // Vertical line from top
-                                val bottomY = if (isLast) centerY else size.height
-                                drawLine(
-                                    color = lineColor,
-                                    start = Offset(trunkX, 0f),
-                                    end = Offset(trunkX, bottomY),
-                                    strokeWidth = strokeWidth,
-                                    cap = StrokeCap.Round,
-                                )
-
-                                // Branch elbow into child card
-                                val path = Path().apply {
-                                    moveTo(trunkX, centerY - cornerRadius)
-                                    quadraticTo(
-                                        trunkX, centerY,
-                                        trunkX + cornerRadius, centerY,
-                                    )
-                                    lineTo(size.width, centerY)
-                                }
-                                drawPath(
-                                    path = path,
-                                    color = lineColor,
-                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                                )
-                            }
-                    )
-
-                    // Subheading Card
-                    IdeaCardItem(
-                        idea = child,
-                        isHeading = false,
-                        isEditing = isEditing,
-                        isEditingInline = activeEditingId == child.id,
-                        shape = cardShape,
-                        onLongClick = { onSubheadingLongClick(child) },
-                        onDelete = { onDeleteIdea(child) },
-                        onUpdateContent = { onUpdateIdeaContent(child, it) },
-                        onClearEditing = onClearEditing,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                // Spacing between subheadings with vertical line running down
-                if (!isLast) {
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .drawBehind {
-                                val trunkX = 20.dp.toPx()
-                                drawLine(
-                                    color = lineColor,
-                                    start = Offset(trunkX, 0f),
-                                    end = Offset(trunkX, size.height),
-                                    strokeWidth = 2.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                )
-                            }
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ── Idea Card Item (Heading & Subheading) ────────────────────────────────
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun IdeaCardItem(
-    idea: IdeaEntity,
-    isHeading: Boolean,
-    isEditing: Boolean,
-    isEditingInline: Boolean,
-    shape: SquircleShape,
-    onLongClick: () -> Unit,
-    onDelete: () -> Unit,
-    onUpdateContent: (String) -> Unit,
-    onClearEditing: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val source = remember { MutableInteractionSource() }
-    var inlineText by remember(idea.id) { mutableStateOf(idea.content) }
-    val focusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(isEditingInline) {
-        if (isEditingInline) {
-            delay(100)
-            runCatching { focusRequester.requestFocus() }
-        }
-    }
-
-    Row(
         modifier = modifier
-            .fillMaxWidth()
-            .pressScale(source)
-            .clip(shape)
-            .background(if (isHeading) Ui.Card else Ui.Card.copy(alpha = 0.85f))
-            .border(
-                1.dp,
-                if (isEditingInline) Ui.Accent.copy(alpha = 0.5f) else Ui.CardBorder,
-                shape
+            .fillMaxSize()
+            .background(EditorColors.Bg),
+        containerColor = EditorColors.Bg,
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                snackbar = { snackbarData ->
+                    Snackbar(
+                        snackbarData = snackbarData,
+                        containerColor = EditorColors.SheetBg,
+                        contentColor = EditorColors.Primary,
+                        actionColor = EditorColors.Primary,
+                    )
+                }
             )
-            .combinedClickable(
-                interactionSource = source,
-                indication = null,
-                onClick = {},
-                onLongClick = onLongClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Dot indicator
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(if (isHeading) Ui.Accent else Ui.Accent.copy(alpha = 0.6f)),
-        )
-        Spacer(Modifier.width(12.dp))
-
-        if (isEditingInline) {
-            BasicTextField(
-                value = inlineText,
-                onValueChange = {
-                    inlineText = it
-                    onUpdateContent(it)
+        },
+        bottomBar = {
+            BottomComposer(
+                breadcrumbs = state.breadcrumbs,
+                destinationName = state.destination.name,
+                onSelectCrumb = onSelectBlock,
+                onPlusClick = { showAddSheet = true },
+                onSendText = { text ->
+                    val newBlock = TextBlock(text = text)
+                    onAddBlock(state.destination.id, newBlock)
                 },
-                singleLine = true,
-                textStyle = Type.Small.copy(color = Ui.TextPrimary),
-                cursorBrush = SolidColor(Ui.Accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = {
-                    if (inlineText.isBlank()) {
-                        onDelete()
-                    }
-                    onClearEditing()
-                }),
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .statusBarsPadding()
+        ) {
+            // Header Bar
+            EditorHeader(
+                title = state.idea?.title.orEmpty(),
+                isEditMode = state.isEditMode,
+                canUndo = state.canUndo,
+                onBack = onBack,
+                onTitleClick = { onSelectBlock(null) },
+                onUpdateTitle = onUpdateTitle,
+                onUndo = onUndo,
+                onToggleEditMode = onToggleEditMode,
+            )
+
+            // Outline Tree
+            LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .weight(1f)
-                    .focusRequester(focusRequester),
-                decorationBox = { inner ->
-                    Box {
-                        if (inlineText.isEmpty()) {
-                            Text(
-                                if (isHeading) "Heading title…" else "Subheading…",
-                                style = Type.Small,
-                                color = Ui.Muted.copy(alpha = 0.5f),
-                            )
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp),
+            ) {
+                items(
+                    items = state.flatRows,
+                    key = { it.block.id },
+                ) { flatRow ->
+                    val isSelected = flatRow.block.id == state.selectedId
+                    val isLifted = flatRow.block.id in liftedSubtreeIds
+
+                    OutlineRow(
+                        flatRow = flatRow,
+                        isSelected = isSelected,
+                        isEditMode = state.isEditMode,
+                        activePathIds = state.activePathIds,
+                        isLifted = isLifted,
+                        hoverInfo = dragDropState.hoverInfo,
+                        dragDropState = dragDropState,
+                        ancestorIdsOfLifted = liftedSubtreeIds,
+                        onSelect = { onSelectBlock(flatRow.block.id) },
+                        onToggleCollapse = { onToggleCollapse(flatRow.block.id) },
+                        onDelete = { onDeleteBlock(flatRow.block.id) },
+                        onTextChange = { onEditBlockText(flatRow.block.id, it) },
+                        onToggleCheckItem = onToggleCheckItem,
+                        onUpdateCheckItem = onUpdateCheckItem,
+                        onAddCheckItem = onAddCheckItem,
+                        onRemoveCheckItem = onRemoveCheckItem,
+                        onDrop = { dragged, target, pos -> onMoveBlock(dragged, target, pos) },
+                        onActionAdd = {
+                            onSelectBlock(flatRow.block.id)
+                            showAddSheet = true
+                        },
+                        onActionOutdent = { onOutdent(flatRow.block.id) },
+                        onActionIndent = { onIndent(flatRow.block.id) },
+                        onActionMore = {
+                            activeMoreBlockId = flatRow.block.id
+                            showMoreSheet = true
+                        },
+                    )
+                }
+
+                // Empty space click target to deselect
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                onSelectBlock(null)
+                            }
+                    )
+                }
+            }
+        }
+    }
+
+    // Add block bottom sheet
+    if (showAddSheet) {
+        val isRoot = state.destination.id == null
+        AddBlockBottomSheet(
+            destinationName = state.destination.name,
+            isRootDestination = isRoot,
+            onAddHeading = {
+                onAddBlock(null, Heading(text = "", collapsed = false))
+            },
+            onAddSubheading = {
+                onAddBlock(state.destination.id, Heading(text = "", collapsed = false))
+            },
+            onAddText = {
+                onAddBlock(state.destination.id, TextBlock(text = ""))
+            },
+            onAddChecklist = {
+                onAddBlock(
+                    state.destination.id,
+                    ChecklistBlock(items = listOf(CheckItem(text = "", done = false)))
+                )
+            },
+            onAddLink = { title, url ->
+                onAddBlock(state.destination.id, LinkBlock(title = title, url = url))
+            },
+            onDismiss = { showAddSheet = false },
+        )
+    }
+
+    // More sheet
+    if (showMoreSheet && activeMoreBlockId != null) {
+        val blockId = activeMoreBlockId!!
+        MoreBottomSheet(
+            onEdit = {
+                editingBlock = state.idea?.let { idea -> TreeOperations.find(idea.blocks, blockId) }
+            },
+            onMoveUp = {
+                onMoveUp(blockId)
+            },
+            onMoveDown = {
+                onMoveDown(blockId)
+            },
+            onCollapseAll = {
+                onCollapseAllInside(blockId)
+            },
+            onDismiss = {
+                showMoreSheet = false
+                activeMoreBlockId = null
+            },
+        )
+    }
+
+    // Rename / Edit Dialog
+    if (editingBlock != null) {
+        val blockToEdit = editingBlock!!
+        val initialText = when (blockToEdit) {
+            is Heading -> blockToEdit.text
+            is TextBlock -> blockToEdit.text
+            is LinkBlock -> blockToEdit.title
+            else -> ""
+        }
+        var currentEditText by remember(blockToEdit.id) { mutableStateOf(initialText) }
+
+        AlertDialog(
+            onDismissRequest = { editingBlock = null },
+            containerColor = EditorColors.SheetBg,
+            titleContentColor = EditorColors.Primary,
+            textContentColor = EditorColors.Primary,
+            title = {
+                Text(
+                    text = if (blockToEdit is Heading) "Edit Heading" else "Edit Text",
+                    style = TextStyle(
+                        fontFamily = EditorFonts.Serif,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                )
+            },
+            text = {
+                BasicTextField(
+                    value = currentEditText,
+                    onValueChange = { currentEditText = it },
+                    textStyle = TextStyle(
+                        fontFamily = EditorFonts.Sans,
+                        fontSize = 16.sp,
+                        color = EditorColors.Primary,
+                    ),
+                    cursorBrush = SolidColor(EditorColors.Primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (currentEditText.isEmpty()) {
+                                Text("Enter text...", color = EditorColors.Secondary, fontSize = 16.sp)
+                            }
+                            innerTextField()
                         }
-                        inner()
                     }
-                },
-            )
-        } else {
-            Text(
-                text = idea.content.ifEmpty { if (isHeading) "New Plan" else "New Subheading" },
-                style = Type.Small,
-                color = Ui.TextPrimary,
-                modifier = Modifier.weight(1f),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEditBlockText(blockToEdit.id, currentEditText)
+                        editingBlock = null
+                    }
+                ) {
+                    Text("Save", color = EditorColors.Primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingBlock = null }) {
+                    Text("Cancel", color = EditorColors.Secondary)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EditorHeader(
+    title: String,
+    isEditMode: Boolean,
+    canUndo: Boolean,
+    onBack: () -> Unit,
+    onTitleClick: () -> Unit,
+    onUpdateTitle: (String) -> Unit,
+    onUndo: () -> Unit,
+    onToggleEditMode: () -> Unit,
+) {
+    var titleText by remember(title) { mutableStateOf(title) }
+    LaunchedEffect(title) {
+        if (title != titleText) titleText = title
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Back button
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Back",
+                tint = EditorColors.Primary,
+                modifier = Modifier.size(22.dp),
             )
         }
 
-        // Delete button visible ONLY when isEditing is active
-        if (isEditing) {
-            Spacer(Modifier.width(8.dp))
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(24.dp),
-            ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = "Remove idea",
-                    tint = Ui.Danger.copy(alpha = 0.8f),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+        // Editable Serif Title
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = titleText,
+                onValueChange = {
+                    titleText = it
+                    onUpdateTitle(it)
+                },
+                textStyle = TextStyle(
+                    fontFamily = EditorFonts.Serif,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = EditorColors.Primary,
+                ),
+                cursorBrush = SolidColor(EditorColors.Primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) onTitleClick() },
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (titleText.isEmpty()) {
+                            Text(
+                                text = "Idea Title",
+                                style = TextStyle(
+                                    fontFamily = EditorFonts.Serif,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EditorColors.Secondary.copy(alpha = 0.5f),
+                                ),
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+        }
+
+        // Undo button
+        IconButton(
+            onClick = onUndo,
+            enabled = canUndo,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.Undo,
+                contentDescription = "Undo change",
+                tint = if (canUndo) EditorColors.Primary else EditorColors.Secondary.copy(alpha = 0.3f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        // Edit / Done toggle
+        TextButton(
+            onClick = onToggleEditMode,
+            modifier = Modifier.defaultMinSize(minWidth = 56.dp, minHeight = 48.dp),
+        ) {
+            Text(
+                text = if (isEditMode) "Done" else "Edit",
+                style = TextStyle(
+                    fontFamily = EditorFonts.Sans,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isEditMode) EditorColors.Primary else EditorColors.Secondary,
+                ),
+            )
         }
     }
 }
 
-// ── Input Bar ───────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Previews
+// ─────────────────────────────────────────────────────────────────────────────
 
-@Composable
-private fun IdeaInputBar(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onSubmit: () -> Unit,
-    placeholder: String = "Add a plan / heading…",
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(50)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Ui.Bg)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = Type.Small.copy(color = Ui.TextPrimary),
-            cursorBrush = SolidColor(Ui.Accent),
-            modifier = Modifier
-                .weight(1f)
-                .clip(shape)
-                .background(Ui.Field)
-                .border(1.dp, Ui.CardBorder, shape)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            decorationBox = { inner ->
-                Box {
-                    if (value.isEmpty()) {
-                        Text(placeholder, style = Type.Small, color = Ui.Muted)
-                    }
-                    inner()
-                }
-            },
-        )
-        Spacer(Modifier.width(10.dp))
-        IconButton(
-            onClick = onSubmit,
-            enabled = value.isNotBlank(),
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(if (value.isNotBlank()) Ui.Accent else Ui.CardBorder),
-        ) {
-            Icon(
-                Icons.Rounded.Add,
-                contentDescription = "Add heading",
-                tint = if (value.isNotBlank()) Ui.OnAccent else Ui.Muted,
+private val previewIdea = Idea(
+    id = "idea_1",
+    title = "Next-Gen Architecture",
+    updatedAt = System.currentTimeMillis(),
+    blocks = listOf(
+        Heading(
+            id = "h1",
+            text = "1. Core Philosophy",
+            collapsed = false,
+            children = listOf(
+                TextBlock(id = "t1", text = "Simplicity is prerequisite for reliability."),
+                Heading(
+                    id = "h1_1",
+                    text = "1.1 Data Flow",
+                    collapsed = false,
+                    children = listOf(
+                        Heading(
+                            id = "h1_1_1",
+                            text = "1.1.1 Immutable Models",
+                            collapsed = false,
+                            children = listOf(
+                                Heading(
+                                    id = "h1_1_1_1",
+                                    text = "1.1.1.1 Deep Tree Serialization",
+                                    collapsed = false,
+                                    children = listOf(
+                                        TextBlock(id = "t2", text = "Polymorphic kotlinx.serialization."),
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
             )
-        }
-    }
+        ),
+        Heading(
+            id = "h2",
+            text = "2. Milestones",
+            collapsed = false,
+            children = listOf(
+                ChecklistBlock(
+                    id = "c1",
+                    items = listOf(
+                        CheckItem("c1_1", "Draft schema", done = true),
+                        CheckItem("c1_2", "Pure Kotlin operations", done = true),
+                        CheckItem("c1_3", "Compose UI implementation", done = false),
+                    )
+                ),
+                LinkBlock(id = "l1", title = "Compose Guidelines", url = "https://developer.android.com"),
+            )
+        )
+    )
+)
+
+@Preview(name = "Outline Deep Nesting", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun PreviewOutlineDeepNesting() {
+    val flatRows = TreeOperations.flatten(previewIdea.blocks)
+    PostDetailContent(
+        state = EditorUiState(
+            idea = previewIdea,
+            selectedId = null,
+            flatRows = flatRows,
+        ),
+        snackbarHostState = remember { SnackbarHostState() },
+        onBack = {},
+        onUpdateTitle = {},
+        onToggleEditMode = {},
+        onUndo = {},
+        onSelectBlock = {},
+        onToggleCollapse = {},
+        onCollapseAllInside = {},
+        onDeleteBlock = {},
+        onEditBlockText = { _, _ -> },
+        onIndent = {},
+        onOutdent = {},
+        onMoveUp = {},
+        onMoveDown = {},
+        onMoveBlock = { _, _, _ -> },
+        onAddBlock = { _, _ -> },
+        onToggleCheckItem = { _, _ -> },
+        onUpdateCheckItem = { _, _, _ -> },
+        onAddCheckItem = { _, _ -> },
+        onRemoveCheckItem = { _, _ -> },
+    )
+}
+
+@Preview(name = "Selected Heading with Action Row", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun PreviewSelectedHeadingWithActionRow() {
+    val flatRows = TreeOperations.flatten(previewIdea.blocks)
+    PostDetailContent(
+        state = EditorUiState(
+            idea = previewIdea,
+            selectedId = "h1",
+            destination = Destination.HeadingTarget("h1", "1. Core Philosophy"),
+            activePathIds = setOf("h1"),
+            breadcrumbs = listOf(
+                BreadcrumbItem(null, "Next-Gen Architecture"),
+                BreadcrumbItem("h1", "1. Core Philosophy")
+            ),
+            flatRows = flatRows,
+        ),
+        snackbarHostState = remember { SnackbarHostState() },
+        onBack = {},
+        onUpdateTitle = {},
+        onToggleEditMode = {},
+        onUndo = {},
+        onSelectBlock = {},
+        onToggleCollapse = {},
+        onCollapseAllInside = {},
+        onDeleteBlock = {},
+        onEditBlockText = { _, _ -> },
+        onIndent = {},
+        onOutdent = {},
+        onMoveUp = {},
+        onMoveDown = {},
+        onMoveBlock = { _, _, _ -> },
+        onAddBlock = { _, _ -> },
+        onToggleCheckItem = { _, _ -> },
+        onUpdateCheckItem = { _, _, _ -> },
+        onAddCheckItem = { _, _ -> },
+        onRemoveCheckItem = { _, _ -> },
+    )
+}
+
+@Preview(name = "Edit Mode with Delete Buttons", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun PreviewEditMode() {
+    val flatRows = TreeOperations.flatten(previewIdea.blocks)
+    PostDetailContent(
+        state = EditorUiState(
+            idea = previewIdea,
+            isEditMode = true,
+            canUndo = true,
+            flatRows = flatRows,
+        ),
+        snackbarHostState = remember { SnackbarHostState() },
+        onBack = {},
+        onUpdateTitle = {},
+        onToggleEditMode = {},
+        onUndo = {},
+        onSelectBlock = {},
+        onToggleCollapse = {},
+        onCollapseAllInside = {},
+        onDeleteBlock = {},
+        onEditBlockText = { _, _ -> },
+        onIndent = {},
+        onOutdent = {},
+        onMoveUp = {},
+        onMoveDown = {},
+        onMoveBlock = { _, _, _ -> },
+        onAddBlock = { _, _ -> },
+        onToggleCheckItem = { _, _ -> },
+        onUpdateCheckItem = { _, _, _ -> },
+        onAddCheckItem = { _, _ -> },
+        onRemoveCheckItem = { _, _ -> },
+    )
+}
+
+@Preview(name = "Add Bottom Sheet", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun PreviewAddBottomSheet() {
+    AddBlockBottomSheet(
+        destinationName = "1. Core Philosophy",
+        isRootDestination = false,
+        onAddHeading = {},
+        onAddSubheading = {},
+        onAddText = {},
+        onAddChecklist = {},
+        onAddLink = { _, _ -> },
+        onDismiss = {},
+    )
 }

@@ -17,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,12 @@ fun AddScreen(
     val saveEnabled = state.title.isNotBlank()
     val buttonShape = RoundedCornerShape(50)
     val fieldShape = remember { SquircleShape(rx = 34.dp, ry = 34.dp) }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(150)
+        runCatching { focusRequester.requestFocus() }
+    }
 
     val buttonBg by animateColorAsState(
         targetValue = if (saveEnabled) Ui.Accent else Ui.CardBorder,
@@ -55,13 +63,17 @@ fun AddScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Ui.Bg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(54.dp))
+        Spacer(Modifier.height(14.dp))
 
         // Top bar: "Create" title on left, Close button on right
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -72,10 +84,10 @@ fun AddScreen(
             Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                    .background(Ui.Field)
+                    .border(1.dp, Ui.CardBorder, CircleShape)
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
@@ -83,7 +95,7 @@ fun AddScreen(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Close",
                     tint = Ui.TextPrimary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -103,6 +115,7 @@ fun AddScreen(
                 .clip(fieldShape)
                 .background(Ui.Field)
                 .border(1.dp, Ui.CardBorder, fieldShape)
+                .focusRequester(focusRequester)
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             decorationBox = { inner ->
                 Box {

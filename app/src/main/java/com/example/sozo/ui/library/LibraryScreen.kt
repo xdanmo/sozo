@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
@@ -77,12 +78,15 @@ fun LibraryScreen(
             verticalItemSpacing = 12.dp,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 116.dp,
-                bottom = 32.dp,
+                start = 16.dp,
+                end = 16.dp,
+                top = 88.dp,
+                bottom = 40.dp,
             ),
-            modifier = Modifier.navigationBarsPadding(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
             items(state.posts, key = { it.id }) { post ->
                 PostCard(
@@ -95,10 +99,20 @@ fun LibraryScreen(
         // Empty state
         if (state.posts.isEmpty()) {
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = Ui.Muted.copy(alpha = 0.3f),
+                    modifier = Modifier.size(48.dp),
+                )
+                Spacer(Modifier.height(16.dp))
                 Text(
                     text = if (state.isSearchActive) "No ideas match your search" else "No ideas yet",
                     style = Type.SectionHeader,
@@ -113,11 +127,28 @@ fun LibraryScreen(
             }
         }
 
+        // Top bar scrim: softly fades cards scrolling behind the top bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Ui.Bg,
+                            Ui.Bg.copy(alpha = 0.92f),
+                            Color.Transparent,
+                        )
+                    )
+                )
+        )
+
         // Top bar: Profile (left) | Search bar (middle) | Add (right)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 54.dp),
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Profile icon on the left (slides left and fades out/in)
@@ -141,7 +172,7 @@ fun LibraryScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Ui.Field)
                             .border(1.dp, Ui.CardBorder, CircleShape)
@@ -151,19 +182,19 @@ fun LibraryScreen(
                         Icon(
                             imageVector = Icons.Rounded.Menu,
                             contentDescription = "Menu",
-                            tint = Ui.Muted,
-                            modifier = Modifier.size(22.dp),
+                            tint = Ui.TextPrimary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     Spacer(Modifier.width(10.dp))
                 }
             }
 
-            // Search bar in the middle (fixed 52dp height, crossfade)
+            // Search bar in the middle (fixed 48dp height, crossfade)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp),
+                    .height(48.dp),
             ) {
                 Crossfade(
                     targetState = showSearchField,
@@ -207,7 +238,7 @@ fun LibraryScreen(
                     Spacer(Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Ui.Field)
                             .border(1.dp, Ui.CardBorder, CircleShape)
@@ -217,8 +248,8 @@ fun LibraryScreen(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = "New Idea",
-                            tint = Ui.Muted,
-                            modifier = Modifier.size(24.dp),
+                            tint = Ui.TextPrimary,
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }
@@ -235,21 +266,21 @@ private fun SearchBarCollapsed(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(48.dp)
             .clip(shape)
             .background(Ui.Field)
             .border(1.dp, Ui.CardBorder, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Rounded.Search,
             contentDescription = "Search",
             tint = Ui.Muted,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(20.dp),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Text("Search", style = Type.Small, color = Ui.Muted)
     }
 }
@@ -283,20 +314,20 @@ private fun SearchBarExpanded(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(48.dp)
             .clip(shape)
             .background(Ui.Field)
             .border(1.dp, Ui.Accent.copy(alpha = 0.5f), shape)
-            .padding(start = 20.dp, end = 8.dp),
+            .padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Rounded.Search,
             contentDescription = null,
             tint = Ui.Accent,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(20.dp),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         BasicTextField(
             value = textFieldValue,
             onValueChange = { newValue ->
@@ -339,7 +370,7 @@ fun PostCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = remember { SquircleShape(rx = 48.dp, ry = 44.dp) }
+    val shape = remember { SquircleShape(rx = 36.dp, ry = 32.dp) }
     val source = remember { MutableInteractionSource() }
 
     Column(

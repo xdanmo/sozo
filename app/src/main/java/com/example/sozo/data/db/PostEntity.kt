@@ -14,4 +14,5 @@ data class PostEntity(
     val description: String = "",
     val createdAt: Long,
     val updatedAt: Long,
+    val blocksJson: String = "[]",
 )

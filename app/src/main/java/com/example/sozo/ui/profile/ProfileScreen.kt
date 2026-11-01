@@ -56,15 +56,18 @@ fun ProfileScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Ui.Bg)
+            .statusBarsPadding()
             .verticalScroll(scrollState)
             .navigationBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(54.dp))
+        Spacer(Modifier.height(14.dp))
 
         // Top bar: "Settings" title on left, Close button on right
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -75,10 +78,10 @@ fun ProfileScreen(
             Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                    .background(Ui.Field)
+                    .border(1.dp, Ui.CardBorder, CircleShape)
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
@@ -86,7 +89,7 @@ fun ProfileScreen(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Close",
                     tint = Ui.TextPrimary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -106,17 +109,6 @@ fun ProfileScreen(
                 icon = Icons.Rounded.Notifications,
                 label = "Notifications",
                 trailingText = "Off",
-            )
-        }
-
-        Spacer(Modifier.height(20.dp))
-
-        Text("Data", style = Type.Label, color = Ui.Muted, modifier = Modifier.padding(bottom = 8.dp, start = 4.dp))
-        SettingsGroup {
-            SettingsRow(
-                icon = Icons.Rounded.FileDownload,
-                label = "Export data",
-                trailingText = "",
             )
         }
 

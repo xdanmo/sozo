@@ -15,8 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val database = AppDatabase.getInstance(applicationContext)
-        val repository = PostRepository(database.postDao())
-
+        val repository = PostRepository(applicationContext, database.postDao())
         setContent {
             SozoTheme {
                 SozoNavigation(repository = repository)
