@@ -9,23 +9,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import com.example.sozo.domain.model.DropPosition
 
-data class DragHoverInfo(
-    val targetId: String,
-    val position: DropPosition,
-    val targetRect: Rect,
-    val targetDepth: Int,
-)
-
 class DragDropState(
     val listState: LazyListState,
 ) {
     var draggedId by mutableStateOf<String?>(null)
         private set
 
-    var hoverInfo by mutableStateOf<DragHoverInfo?>(null)
-        private set
+    private var lastMoveTargetId: String? = null
+    private var lastMovePosition: DropPosition? = null
 
-    // Row id -> (Rect relative to LazyColumn, isHeading, depth)
+    // Row id -> (Rect in root coords, isHeading, depth)
     private val rowBounds = mutableMapOf<String, RowMeta>()
 
     data class RowMeta(
@@ -44,18 +37,23 @@ class DragDropState(
 
     fun startDragging(id: String) {
         draggedId = id
-        hoverInfo = null
+        lastMoveTargetId = null
+        lastMovePosition = null
     }
 
-    fun updateDrag(pointerY: Float, disallowedIds: Set<String>) {
+    fun updateDrag(
+        pointerY: Float,
+        disallowedIds: Set<String>,
+        onRealtimeMove: (draggedId: String, targetId: String, position: DropPosition) -> Unit,
+    ) {
         val currentDragged = draggedId ?: return
+
         // Find row under pointerY
         val match = rowBounds.entries.firstOrNull { (_, meta) ->
             pointerY >= meta.rect.top && pointerY <= meta.rect.bottom
         }
 
         if (match == null || match.key == currentDragged || match.key in disallowedIds) {
-            hoverInfo = null
             return
         }
 
@@ -74,27 +72,23 @@ class DragDropState(
             if (fraction < 0.50f) DropPosition.BEFORE else DropPosition.AFTER
         }
 
-        hoverInfo = DragHoverInfo(
-            targetId = targetId,
-            position = position,
-            targetRect = meta.rect,
-            targetDepth = meta.depth,
-        )
+        if (targetId != lastMoveTargetId || position != lastMovePosition) {
+            lastMoveTargetId = targetId
+            lastMovePosition = position
+            onRealtimeMove(currentDragged, targetId, position)
+        }
     }
 
-    fun endDrag(onDrop: (draggedId: String, targetId: String, position: DropPosition) -> Unit) {
-        val dragged = draggedId
-        val hover = hoverInfo
-        if (dragged != null && hover != null) {
-            onDrop(dragged, hover.targetId, hover.position)
-        }
+    fun endDrag() {
         draggedId = null
-        hoverInfo = null
+        lastMoveTargetId = null
+        lastMovePosition = null
     }
 
     fun cancelDrag() {
         draggedId = null
-        hoverInfo = null
+        lastMoveTargetId = null
+        lastMovePosition = null
     }
 }
 

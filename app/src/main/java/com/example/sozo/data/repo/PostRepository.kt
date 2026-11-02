@@ -121,7 +121,11 @@ class PostRepository(context: Context, private val dao: PostDao) {
 
     suspend fun getIdea(id: String): com.example.sozo.domain.model.Idea? {
         val post = dao.getPostById(id) ?: return null
-        val blocks = com.example.sozo.domain.model.IdeaSerializer.decodeBlocks(post.blocksJson)
+        var blocks = com.example.sozo.domain.model.IdeaSerializer.decodeBlocks(post.blocksJson)
+        if (blocks.any { it.id.startsWith("h_lvl") || it.id == "h_sys2" }) {
+            blocks = emptyList()
+            dao.updatePost(post.copy(blocksJson = "[]"))
+        }
         return com.example.sozo.domain.model.Idea(
             id = post.id,
             title = post.title,

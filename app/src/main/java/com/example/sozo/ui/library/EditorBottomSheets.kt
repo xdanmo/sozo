@@ -27,10 +27,7 @@ import androidx.compose.ui.unit.sp
 fun AddBlockBottomSheet(
     destinationName: String,
     isRootDestination: Boolean = true,
-    onAddHeading: () -> Unit,
-    onAddSubheading: () -> Unit,
-    onAddText: () -> Unit,
-    onAddChecklist: () -> Unit,
+    onSelectMode: (ComposerMode) -> Unit,
     onAddLink: (title: String, url: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -74,7 +71,7 @@ fun AddBlockBottomSheet(
                         subtitle = "Top-level section heading",
                         onClick = {
                             onDismiss()
-                            onAddHeading()
+                            onSelectMode(ComposerMode.HEADING)
                         },
                     )
                 } else {
@@ -84,7 +81,7 @@ fun AddBlockBottomSheet(
                         subtitle = "Nested section inside \"$destinationName\"",
                         onClick = {
                             onDismiss()
-                            onAddSubheading()
+                            onSelectMode(ComposerMode.SUBHEADING)
                         },
                     )
                     AddOptionItem(
@@ -93,7 +90,7 @@ fun AddBlockBottomSheet(
                         subtitle = "New top-level section heading",
                         onClick = {
                             onDismiss()
-                            onAddHeading()
+                            onSelectMode(ComposerMode.HEADING)
                         },
                     )
                 }
@@ -104,7 +101,7 @@ fun AddBlockBottomSheet(
                     subtitle = "Notes, thoughts, and paragraphs",
                     onClick = {
                         onDismiss()
-                        onAddText()
+                        onSelectMode(ComposerMode.TEXT)
                     },
                 )
 
@@ -114,7 +111,7 @@ fun AddBlockBottomSheet(
                     subtitle = "Interactive to-do list",
                     onClick = {
                         onDismiss()
-                        onAddChecklist()
+                        onSelectMode(ComposerMode.CHECKLIST)
                     },
                 )
 

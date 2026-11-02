@@ -7,27 +7,21 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatIndentDecrease
 import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun ContextualActionRow(
     visible: Boolean,
-    onAddClick: () -> Unit,
     onOutdentClick: () -> Unit,
     onIndentClick: () -> Unit,
     onMoreClick: () -> Unit,
@@ -50,31 +44,7 @@ fun ContextualActionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Primary filled '+' button
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onAddClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(EditorColors.Primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Add child block",
-                        tint = EditorColors.Bg,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            // Outdent
+            // Outdent (shift left)
             IconButton(
                 onClick = onOutdentClick,
                 modifier = Modifier.size(48.dp),
@@ -87,7 +57,7 @@ fun ContextualActionRow(
                 )
             }
 
-            // Indent
+            // Indent (shift right)
             IconButton(
                 onClick = onIndentClick,
                 modifier = Modifier.size(48.dp),
@@ -100,7 +70,7 @@ fun ContextualActionRow(
                 )
             }
 
-            // More
+            // More (three dots)
             IconButton(
                 onClick = onMoreClick,
                 modifier = Modifier.size(48.dp),

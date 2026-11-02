@@ -216,4 +216,45 @@ class TreeOperationsTest {
         current = prev2
         assertEquals(sampleTree, current)
     }
+
+    @Test
+    fun testExportToAiMarkdown() {
+        val idea = Idea(
+            id = "test_export",
+            title = "Agent Plan",
+            blocks = listOf(
+                Heading(
+                    id = "h1",
+                    text = "1. Intro",
+                    children = listOf(
+                        Heading(
+                            id = "h1_1",
+                            text = "1.1 Scope",
+                            children = listOf(
+                                ChecklistBlock(
+                                    id = "c1",
+                                    items = listOf(
+                                        CheckItem(id = "ci1", text = "Done item", done = true),
+                                        CheckItem(id = "ci2", text = "Pending item", done = false),
+                                    ),
+                                ),
+                                LinkBlock(id = "l1", title = "Test Link", url = "https://example.com"),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val md = TreeOperations.exportToAiMarkdown(idea)
+        assertTrue(md.startsWith("# Agent Plan"))
+        assertTrue(md.contains("## 1. Intro"))
+        assertTrue(md.contains("### 1.1 Scope"))
+        assertTrue(md.contains("- [x] Done item"))
+        assertTrue(md.contains("- [ ] Pending item"))
+        assertTrue(md.contains("Reference: [Test Link](https://example.com)"))
+        assertTrue(md.contains("### Plan Summary"))
+        assertTrue(md.contains("Total Tasks: 2"))
+        assertTrue(md.contains("Completed: 1"))
+        assertTrue(md.contains("Pending: 1"))
+    }
 }

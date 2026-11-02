@@ -298,4 +298,60 @@ object TreeOperations {
         }
         return result
     }
+
+    fun exportToAiMarkdown(idea: Idea): String {
+        val sb = StringBuilder()
+        val title = idea.title.ifBlank { "Plan" }
+        sb.appendLine("# $title")
+        sb.appendLine()
+        sb.appendLine("> Plan generated for AI Agent execution.")
+        sb.appendLine()
+
+        var totalTasks = 0
+        var completedTasks = 0
+
+        fun renderBlocks(blocks: List<Block>, depth: Int) {
+            val headingPrefix = "#".repeat((depth + 2).coerceAtMost(6))
+            for (block in blocks) {
+                when (block) {
+                    is Heading -> {
+                        sb.appendLine("$headingPrefix ${block.text.ifBlank { "Section" }}")
+                        sb.appendLine()
+                        renderBlocks(block.children, depth + 1)
+                    }
+                    is TextBlock -> {
+                        if (block.text.isNotBlank()) {
+                            sb.appendLine(block.text)
+                            sb.appendLine()
+                        }
+                    }
+                    is ChecklistBlock -> {
+                        for (item in block.items) {
+                            totalTasks++
+                            if (item.done) completedTasks++
+                            val check = if (item.done) "x" else " "
+                            sb.appendLine("- [$check] ${item.text.ifBlank { "Task" }}")
+                        }
+                        sb.appendLine()
+                    }
+                    is LinkBlock -> {
+                        sb.appendLine("- Reference: [${block.title.ifBlank { block.url }}](${block.url})")
+                        sb.appendLine()
+                    }
+                }
+            }
+        }
+
+        renderBlocks(idea.blocks, 0)
+
+        if (totalTasks > 0) {
+            sb.appendLine("---")
+            sb.appendLine("### Plan Summary")
+            sb.appendLine("- Total Tasks: $totalTasks")
+            sb.appendLine("- Completed: $completedTasks")
+            sb.appendLine("- Pending: ${totalTasks - completedTasks}")
+        }
+
+        return sb.toString().trimEnd() + "\n"
+    }
 }

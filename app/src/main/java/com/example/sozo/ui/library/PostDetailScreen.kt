@@ -1,6 +1,8 @@
 package com.example.sozo.ui.library
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +26,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -30,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.sozo.domain.model.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -41,6 +46,37 @@ fun PostDetailScreen(
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    var pendingExportMarkdown by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        val md = pendingExportMarkdown ?: return@rememberLauncherForActivityResult
+        pendingExportMarkdown = null
+        if (uri != null) {
+            val result = runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(md) }
+            }
+            scope.launch {
+                if (result.isSuccess) {
+                    snackbarHostState.showSnackbar("Exported successfully")
+                } else {
+                    snackbarHostState.showSnackbar("Export failed")
+                }
+            }
+        }
+    }
+
+    val handleExport: () -> Unit = {
+        val idea = state.idea
+        if (idea != null) {
+            pendingExportMarkdown = TreeOperations.exportToAiMarkdown(idea)
+            val cleanTitle = idea.title.ifBlank { "plan" }
+                .replace("[^a-zA-Z0-9._-]".toRegex(), "_")
+            exportLauncher.launch("$cleanTitle.md")
+        }
+    }
 
     // Transient message snackbar
     LaunchedEffect(state.transientMessage) {
@@ -79,6 +115,7 @@ fun PostDetailScreen(
         onUpdateTitle = viewModel::updateTitle,
         onToggleEditMode = viewModel::toggleEditMode,
         onUndo = viewModel::undo,
+        onExport = handleExport,
         onSelectBlock = viewModel::selectBlock,
         onToggleCollapse = viewModel::toggleCollapse,
         onCollapseAllInside = viewModel::collapseAllInside,
@@ -88,7 +125,10 @@ fun PostDetailScreen(
         onOutdent = viewModel::outdent,
         onMoveUp = viewModel::moveUp,
         onMoveDown = viewModel::moveDown,
-        onMoveBlock = viewModel::moveBlock,
+        onStartDrag = viewModel::recordDragUndo,
+        onMoveRealtime = { draggedId, targetId, pos ->
+            viewModel.moveBlock(draggedId, targetId, pos, recordUndo = false)
+        },
         onAddBlock = viewModel::addBlock,
         onToggleCheckItem = viewModel::toggleCheckItem,
         onUpdateCheckItem = viewModel::updateCheckItemText,
@@ -106,6 +146,7 @@ fun PostDetailContent(
     onUpdateTitle: (String) -> Unit,
     onToggleEditMode: () -> Unit,
     onUndo: () -> Unit,
+    onExport: () -> Unit,
     onSelectBlock: (String?) -> Unit,
     onToggleCollapse: (String) -> Unit,
     onCollapseAllInside: (String) -> Unit,
@@ -115,7 +156,8 @@ fun PostDetailContent(
     onOutdent: (String) -> Unit,
     onMoveUp: (String) -> Unit,
     onMoveDown: (String) -> Unit,
-    onMoveBlock: (String, String, DropPosition) -> Unit,
+    onStartDrag: () -> Unit,
+    onMoveRealtime: (draggedId: String, targetId: String, position: DropPosition) -> Unit,
     onAddBlock: (destinationId: String?, Block) -> Unit,
     onToggleCheckItem: (checklistId: String, itemId: String) -> Unit,
     onUpdateCheckItem: (checklistId: String, itemId: String, text: String) -> Unit,
@@ -130,6 +172,9 @@ fun PostDetailContent(
     var showMoreSheet by remember { mutableStateOf(false) }
     var activeMoreBlockId by remember { mutableStateOf<String?>(null) }
     var editingBlock by remember { mutableStateOf<Block?>(null) }
+    var composerMode by remember { mutableStateOf(ComposerMode.TEXT) }
+    val composerFocusRequester = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
 
     val liftedSubtreeIds = remember(dragDropState.draggedId, state.idea) {
         val dragged = dragDropState.draggedId
@@ -148,6 +193,7 @@ fun PostDetailContent(
             .fillMaxSize()
             .background(EditorColors.Bg),
         containerColor = EditorColors.Bg,
+        contentWindowInsets = WindowInsets(0.dp),
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -165,11 +211,33 @@ fun PostDetailContent(
             BottomComposer(
                 breadcrumbs = state.breadcrumbs,
                 destinationName = state.destination.name,
+                mode = composerMode,
+                onModeChange = { composerMode = it },
+                focusRequester = composerFocusRequester,
                 onSelectCrumb = onSelectBlock,
                 onPlusClick = { showAddSheet = true },
-                onSendText = { text ->
-                    val newBlock = TextBlock(text = text)
-                    onAddBlock(state.destination.id, newBlock)
+                onSend = { text, mode ->
+                    when (mode) {
+                        ComposerMode.HEADING -> {
+                            val newHeading = Heading(text = text, collapsed = false)
+                            onAddBlock(null, newHeading)
+                        }
+                        ComposerMode.SUBHEADING -> {
+                            val newHeading = Heading(text = text, collapsed = false)
+                            onAddBlock(state.destination.id, newHeading)
+                        }
+                        ComposerMode.CHECKLIST -> {
+                            val newChecklist = ChecklistBlock(
+                                items = listOf(CheckItem(text = text, done = false))
+                            )
+                            onAddBlock(state.destination.id, newChecklist)
+                        }
+                        ComposerMode.TEXT -> {
+                            val newBlock = TextBlock(text = text)
+                            onAddBlock(state.destination.id, newBlock)
+                        }
+                    }
+                    composerMode = ComposerMode.TEXT
                 },
             )
         }
@@ -177,7 +245,7 @@ fun PostDetailContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(bottom = innerPadding.calculateBottomPadding())
                 .statusBarsPadding()
         ) {
             // Header Bar
@@ -189,6 +257,7 @@ fun PostDetailContent(
                 onTitleClick = { onSelectBlock(null) },
                 onUpdateTitle = onUpdateTitle,
                 onUndo = onUndo,
+                onExport = onExport,
                 onToggleEditMode = onToggleEditMode,
             )
 
@@ -213,7 +282,6 @@ fun PostDetailContent(
                         isEditMode = state.isEditMode,
                         activePathIds = state.activePathIds,
                         isLifted = isLifted,
-                        hoverInfo = dragDropState.hoverInfo,
                         dragDropState = dragDropState,
                         ancestorIdsOfLifted = liftedSubtreeIds,
                         onSelect = { onSelectBlock(flatRow.block.id) },
@@ -224,11 +292,8 @@ fun PostDetailContent(
                         onUpdateCheckItem = onUpdateCheckItem,
                         onAddCheckItem = onAddCheckItem,
                         onRemoveCheckItem = onRemoveCheckItem,
-                        onDrop = { dragged, target, pos -> onMoveBlock(dragged, target, pos) },
-                        onActionAdd = {
-                            onSelectBlock(flatRow.block.id)
-                            showAddSheet = true
-                        },
+                        onStartDrag = onStartDrag,
+                        onMoveRealtime = onMoveRealtime,
                         onActionOutdent = { onOutdent(flatRow.block.id) },
                         onActionIndent = { onIndent(flatRow.block.id) },
                         onActionMore = {
@@ -262,20 +327,12 @@ fun PostDetailContent(
         AddBlockBottomSheet(
             destinationName = state.destination.name,
             isRootDestination = isRoot,
-            onAddHeading = {
-                onAddBlock(null, Heading(text = "", collapsed = false))
-            },
-            onAddSubheading = {
-                onAddBlock(state.destination.id, Heading(text = "", collapsed = false))
-            },
-            onAddText = {
-                onAddBlock(state.destination.id, TextBlock(text = ""))
-            },
-            onAddChecklist = {
-                onAddBlock(
-                    state.destination.id,
-                    ChecklistBlock(items = listOf(CheckItem(text = "", done = false)))
-                )
+            onSelectMode = { mode ->
+                composerMode = mode
+                scope.launch {
+                    delay(100)
+                    runCatching { composerFocusRequester.requestFocus() }
+                }
             },
             onAddLink = { title, url ->
                 onAddBlock(state.destination.id, LinkBlock(title = title, url = url))
@@ -384,6 +441,7 @@ private fun EditorHeader(
     onTitleClick: () -> Unit,
     onUpdateTitle: (String) -> Unit,
     onUndo: () -> Unit,
+    onExport: () -> Unit,
     onToggleEditMode: () -> Unit,
 ) {
     var titleText by remember(title) { mutableStateOf(title) }
@@ -463,6 +521,19 @@ private fun EditorHeader(
                 imageVector = Icons.AutoMirrored.Rounded.Undo,
                 contentDescription = "Undo change",
                 tint = if (canUndo) EditorColors.Primary else EditorColors.Secondary.copy(alpha = 0.3f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        // Export button
+        IconButton(
+            onClick = onExport,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.FileDownload,
+                contentDescription = "Export plan to Markdown",
+                tint = EditorColors.Primary,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -558,6 +629,7 @@ private fun PreviewOutlineDeepNesting() {
         onUpdateTitle = {},
         onToggleEditMode = {},
         onUndo = {},
+        onExport = {},
         onSelectBlock = {},
         onToggleCollapse = {},
         onCollapseAllInside = {},
@@ -567,7 +639,8 @@ private fun PreviewOutlineDeepNesting() {
         onOutdent = {},
         onMoveUp = {},
         onMoveDown = {},
-        onMoveBlock = { _, _, _ -> },
+        onStartDrag = {},
+        onMoveRealtime = { _, _, _ -> },
         onAddBlock = { _, _ -> },
         onToggleCheckItem = { _, _ -> },
         onUpdateCheckItem = { _, _, _ -> },
@@ -597,6 +670,7 @@ private fun PreviewSelectedHeadingWithActionRow() {
         onUpdateTitle = {},
         onToggleEditMode = {},
         onUndo = {},
+        onExport = {},
         onSelectBlock = {},
         onToggleCollapse = {},
         onCollapseAllInside = {},
@@ -606,7 +680,8 @@ private fun PreviewSelectedHeadingWithActionRow() {
         onOutdent = {},
         onMoveUp = {},
         onMoveDown = {},
-        onMoveBlock = { _, _, _ -> },
+        onStartDrag = {},
+        onMoveRealtime = { _, _, _ -> },
         onAddBlock = { _, _ -> },
         onToggleCheckItem = { _, _ -> },
         onUpdateCheckItem = { _, _, _ -> },
@@ -631,6 +706,7 @@ private fun PreviewEditMode() {
         onUpdateTitle = {},
         onToggleEditMode = {},
         onUndo = {},
+        onExport = {},
         onSelectBlock = {},
         onToggleCollapse = {},
         onCollapseAllInside = {},
@@ -640,7 +716,8 @@ private fun PreviewEditMode() {
         onOutdent = {},
         onMoveUp = {},
         onMoveDown = {},
-        onMoveBlock = { _, _, _ -> },
+        onStartDrag = {},
+        onMoveRealtime = { _, _, _ -> },
         onAddBlock = { _, _ -> },
         onToggleCheckItem = { _, _ -> },
         onUpdateCheckItem = { _, _, _ -> },
@@ -655,10 +732,7 @@ private fun PreviewAddBottomSheet() {
     AddBlockBottomSheet(
         destinationName = "1. Core Philosophy",
         isRootDestination = false,
-        onAddHeading = {},
-        onAddSubheading = {},
-        onAddText = {},
-        onAddChecklist = {},
+        onSelectMode = {},
         onAddLink = { _, _ -> },
         onDismiss = {},
     )

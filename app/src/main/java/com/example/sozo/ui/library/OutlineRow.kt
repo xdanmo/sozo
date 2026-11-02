@@ -57,7 +57,6 @@ fun OutlineRow(
     isEditMode: Boolean,
     activePathIds: Set<String>,
     isLifted: Boolean,
-    hoverInfo: DragHoverInfo?,
     dragDropState: DragDropState,
     ancestorIdsOfLifted: Set<String>,
     onSelect: () -> Unit,
@@ -68,9 +67,9 @@ fun OutlineRow(
     onUpdateCheckItem: (checklistId: String, itemId: String, text: String) -> Unit,
     onAddCheckItem: (checklistId: String, afterItemId: String) -> Unit,
     onRemoveCheckItem: (checklistId: String, itemId: String) -> Unit,
-    onDrop: (draggedId: String, targetId: String, position: DropPosition) -> Unit,
+    onStartDrag: () -> Unit,
+    onMoveRealtime: (draggedId: String, targetId: String, position: DropPosition) -> Unit,
     // Action row callbacks
-    onActionAdd: () -> Unit,
     onActionOutdent: () -> Unit,
     onActionIndent: () -> Unit,
     onActionMore: () -> Unit,
@@ -89,7 +88,7 @@ fun OutlineRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (isLifted) 0.35f else 1f)
+            .alpha(if (isLifted) 0.5f else 1f)
             .background(if (isSelected) EditorColors.SelectedRowHighlight else EditorColors.Bg)
             .onGloballyPositioned { coords ->
                 val rootBounds = coords.boundsInRoot()
@@ -105,17 +104,18 @@ fun OutlineRow(
                 detectDragGesturesAfterLongPress(
                     onDragStart = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onStartDrag()
                         dragDropState.startDragging(block.id)
                     },
                     onDrag = { change, _ ->
                         change.consume()
                         val currentPointerY = rowTopY + change.position.y
-                        dragDropState.updateDrag(currentPointerY, ancestorIdsOfLifted)
+                        dragDropState.updateDrag(currentPointerY, ancestorIdsOfLifted) { dragged, target, pos ->
+                            onMoveRealtime(dragged, target, pos)
+                        }
                     },
                     onDragEnd = {
-                        dragDropState.endDrag { dragged, target, pos ->
-                            onDrop(dragged, target, pos)
-                        }
+                        dragDropState.endDrag()
                     },
                     onDragCancel = {
                         dragDropState.cancelDrag()
@@ -134,26 +134,6 @@ fun OutlineRow(
                         start = Offset(lineX, 0f),
                         end = Offset(lineX, size.height),
                         strokeWidth = strokeWidthPx,
-                    )
-                }
-
-                // Draw drop indicator line if hovered
-                if (hoverInfo != null && hoverInfo.targetId == block.id) {
-                    val indicatorY = when (hoverInfo.position) {
-                        DropPosition.BEFORE -> 0f
-                        DropPosition.AFTER -> size.height
-                        DropPosition.INTO -> size.height
-                    }
-                    val indicatorStartX = if (hoverInfo.position == DropPosition.INTO) {
-                        ((depth + 1) * IndentWidth.value).dp.toPx() + 8.dp.toPx()
-                    } else {
-                        (depth * IndentWidth.value).dp.toPx() + 8.dp.toPx()
-                    }
-                    drawLine(
-                        color = EditorColors.Primary,
-                        start = Offset(indicatorStartX, indicatorY),
-                        end = Offset(size.width - 16.dp.toPx(), indicatorY),
-                        strokeWidth = 2.dp.toPx(),
                     )
                 }
             }
@@ -243,7 +223,6 @@ fun OutlineRow(
             // Contextual Action Row appears directly beneath selected row
             ContextualActionRow(
                 visible = isSelected,
-                onAddClick = onActionAdd,
                 onOutdentClick = onActionOutdent,
                 onIndentClick = onActionIndent,
                 onMoreClick = onActionMore,

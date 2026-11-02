@@ -198,9 +198,6 @@ class PostDetailViewModel(
         val updatedBlocks = TreeOperations.addInside(current.blocks, destinationId, block)
         val updated = current.copy(blocks = updatedBlocks, updatedAt = System.currentTimeMillis())
         updateIdeaState(updated)
-
-        // Select the newly created block
-        selectBlock(block.id)
     }
 
     fun indent(id: String) {
@@ -243,15 +240,26 @@ class PostDetailViewModel(
         }
     }
 
-    fun moveBlock(id: String, targetId: String, position: DropPosition) {
+    fun recordDragUndo() {
+        val currentBlocks = _uiState.value.idea?.blocks ?: return
+        undoStack.addLast(currentBlocks)
+        if (undoStack.size > maxUndoSnapshots) {
+            undoStack.removeFirst()
+        }
+        _uiState.update { it.copy(canUndo = true) }
+    }
+
+    fun moveBlock(id: String, targetId: String, position: DropPosition, recordUndo: Boolean = true) {
         val current = _uiState.value.idea ?: return
         when (val result = TreeOperations.move(current.blocks, id, targetId, position)) {
             is MoveResult.Success -> {
                 val updated = current.copy(blocks = result.blocks, updatedAt = System.currentTimeMillis())
-                updateIdeaState(updated)
+                updateIdeaState(updated, recordUndo = recordUndo)
             }
             is MoveResult.Error -> {
-                _uiState.update { it.copy(transientMessage = result.message) }
+                if (recordUndo) {
+                    _uiState.update { it.copy(transientMessage = result.message) }
+                }
             }
         }
     }
